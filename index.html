@@ -76,6 +76,10 @@
             transition: all 0.2s ease-in-out;
         }
 
+        .square:hover {
+            border-color: #565758;
+        }
+
         .square:focus {
             outline: none;
             border-color: #565758;
@@ -351,6 +355,13 @@
                         square.dataset.row = row;
                         square.dataset.col = col;
                         square.contentEditable = false;
+                        
+                        // Add click listener for mouse interaction
+                        square.addEventListener('click', () => {
+                            if (this.gameOver || row !== this.currentRow) return;
+                            this.selectSquare(col);
+                        });
+                        
                         rowDiv.appendChild(square);
                     }
 
@@ -369,6 +380,9 @@
                         this.submitWord();
                     } else if (key === 'backspace') {
                         this.deleteLetter();
+                    } else if (key === ' ' || key === 'spacebar') {
+                        e.preventDefault(); // Prevent page scrolling
+                        this.skipLetter();
                     } else if (this.isValidLetter(key)) {
                         this.addLetter(key);
                     }
@@ -395,6 +409,12 @@
                 return /^[a-zæøå]$/.test(letter);
             }
 
+            selectSquare(col) {
+                if (col < 0 || col > 4) return;
+                this.currentCol = col;
+                this.focusCurrentSquare();
+            }
+
             addLetter(letter) {
                 if (this.currentCol >= 5) return;
 
@@ -402,17 +422,43 @@
                 square.textContent = letter.toUpperCase();
                 square.classList.add('filled');
 
-                this.currentCol++;
+                // Move to next empty square or advance if at end
+                this.moveToNextSquare();
                 this.focusCurrentSquare();
             }
 
-            deleteLetter() {
-                if (this.currentCol === 0) return;
+            skipLetter() {
+                if (this.currentCol >= 5) return;
 
-                this.currentCol--;
+                // Leave current square empty and move to next
+                this.moveToNextSquare();
+                this.focusCurrentSquare();
+            }
+
+            moveToNextSquare() {
+                // Move to the next square, or stay at end if already at position 4
+                if (this.currentCol < 4) {
+                    this.currentCol++;
+                } else {
+                    this.currentCol = 4; // Stay at the last position
+                }
+            }
+
+            deleteLetter() {
                 const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
-                square.textContent = '';
-                square.classList.remove('filled');
+                
+                if (square.textContent) {
+                    // Delete letter from current square
+                    square.textContent = '';
+                    square.classList.remove('filled');
+                } else if (this.currentCol > 0) {
+                    // If current square is empty, move left and delete that letter
+                    this.currentCol--;
+                    const prevSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
+                    prevSquare.textContent = '';
+                    prevSquare.classList.remove('filled');
+                }
+                
                 this.focusCurrentSquare();
             }
 
@@ -432,22 +478,25 @@
             }
 
             submitWord() {
-                if (this.currentCol !== 5) {
-                    this.showMessage('Ikke nok bogstaver');
+                const currentWord = this.getCurrentWord();
+                
+                // Check if word has exactly 5 characters (no empty squares)
+                if (currentWord.length !== 5) {
+                    this.showMessage('Alle felter skal udfyldes');
                     return;
                 }
 
-                const currentWord = this.getCurrentWord().toLowerCase();
+                const lowerWord = currentWord.toLowerCase();
                 
-                if (!this.possibleWords.includes(currentWord)) {
+                if (!this.possibleWords.includes(lowerWord)) {
                     this.showMessage('Ordet findes ikke i ordlisten');
                     return;
                 }
 
-                this.checkWord(currentWord);
-                this.updateKeyboard(currentWord);
+                this.checkWord(lowerWord);
+                this.updateKeyboard(lowerWord);
 
-                if (currentWord === this.secretWord) {
+                if (lowerWord === this.secretWord) {
                     this.gameWon = true;
                     this.gameOver = true;
                     setTimeout(() => this.showGameOver(true), 500);
@@ -465,7 +514,7 @@
                 let word = '';
                 for (let col = 0; col < 5; col++) {
                     const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${col}"]`);
-                    word += square.textContent;
+                    word += square.textContent || '';
                 }
                 return word;
             }
