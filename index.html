@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ORDLE - Danish Word Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #121213;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            letter-spacing: 0.2rem;
+            color: #ffffff;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #818384;
+            font-size: 1rem;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+
+        .play-area {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            gap: 5px;
+            padding: 10px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+        }
+
+        .square {
+            width: 62px;
+            height: 62px;
+            border: 2px solid #3a3a3c;
+            background-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #ffffff;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+
+        .square:focus {
+            outline: none;
+            border-color: #ffffff;
+            box-shadow: 0 0 0 2px #ffffff;
+        }
+
+        .square.focused {
+            border-color: #ffffff;
+            box-shadow: 0 0 0 2px #ffffff;
+        }
+
+        .square.filled {
+            border-color: #565758;
+        }
+
+        .square.correct {
+            background-color: #6aaa64;
+            border-color: #6aaa64;
+            color: #ffffff;
+        }
+
+        .square.present {
+            background-color: #c9b458;
+            border-color: #c9b458;
+            color: #ffffff;
+        }
+
+        .square.absent {
+            background-color: #787c7e;
+            border-color: #787c7e;
+            color: #ffffff;
+        }
+
+        .keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .keyboard-row {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .key {
+            min-width: 43px;
+            height: 58px;
+            border: none;
+            border-radius: 4px;
+            background-color: #818384;
+            color: #ffffff;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        .key:hover {
+            background-color: #9ca3a6;
+        }
+
+        .key.wide {
+            min-width: 65px;
+            font-size: 0.8rem;
+        }
+
+        .key.correct {
+            background-color: #6aaa64;
+        }
+
+        .key.present {
+            background-color: #c9b458;
+        }
+
+        .key.absent {
+            background-color: #3a3a3c;
+        }
+
+        .message {
+            position: fixed;
+            top: 100px;
+            background-color: #ffffff;
+            color: #121213;
+            padding: 16px 24px;
+            border-radius: 4px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transform: translateY(-20px);
+            opacity: 0;
+            transition: all 0.3s ease-in-out;
+        }
+
+        .message.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .game-over {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .game-over h2 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+        }
+
+        .game-over p {
+            font-size: 1.2rem;
+            color: #818384;
+            margin-bottom: 20px;
+        }
+
+        .restart-btn {
+            background-color: #6aaa64;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        .restart-btn:hover {
+            background-color: #5a9a54;
+        }
+
+        @media (max-width: 480px) {
+            .square {
+                width: 50px;
+                height: 50px;
+                font-size: 1.5rem;
+            }
+            
+            .key {
+                min-width: 35px;
+                height: 48px;
+                font-size: 0.8rem;
+            }
+            
+            .key.wide {
+                min-width: 55px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>ORDLE</h1>
+        <p>Gæt det danske 5-bogstav ord på 6 forsøg</p>
+    </div>
+
+    <div class="game-container">
+        <div class="play-area" id="playArea">
+            <!-- Rows will be generated by JavaScript -->
+        </div>
+
+        <div class="keyboard" id="keyboard">
+            <div class="keyboard-row">
+                <button class="key" data-key="q">Q</button>
+                <button class="key" data-key="w">W</button>
+                <button class="key" data-key="e">E</button>
+                <button class="key" data-key="r">R</button>
+                <button class="key" data-key="t">T</button>
+                <button class="key" data-key="y">Y</button>
+                <button class="key" data-key="u">U</button>
+                <button class="key" data-key="i">I</button>
+                <button class="key" data-key="o">O</button>
+                <button class="key" data-key="p">P</button>
+                <button class="key" data-key="å">Å</button>
+            </div>
+            <div class="keyboard-row">
+                <button class="key" data-key="a">A</button>
+                <button class="key" data-key="s">S</button>
+                <button class="key" data-key="d">D</button>
+                <button class="key" data-key="f">F</button>
+                <button class="key" data-key="g">G</button>
+                <button class="key" data-key="h">H</button>
+                <button class="key" data-key="j">J</button>
+                <button class="key" data-key="k">K</button>
+                <button class="key" data-key="l">L</button>
+                <button class="key" data-key="æ">Æ</button>
+                <button class="key" data-key="ø">Ø</button>
+            </div>
+            <div class="keyboard-row">
+                <button class="key wide" data-key="Enter">ENTER</button>
+                <button class="key" data-key="z">Z</button>
+                <button class="key" data-key="x">X</button>
+                <button class="key" data-key="c">C</button>
+                <button class="key" data-key="v">V</button>
+                <button class="key" data-key="b">B</button>
+                <button class="key" data-key="n">N</button>
+                <button class="key" data-key="m">M</button>
+                <button class="key wide" data-key="Backspace">⌫</button>
+            </div>
+        </div>
+
+        <div class="game-over" id="gameOver" style="display: none;">
+            <!-- Game over content will be added by JavaScript -->
+        </div>
+    </div>
+
+    <div class="message" id="message"></div>
+
+    <script>
+        class OrddleGame {
+            constructor() {
+                this.secretWordList = [];
+                this.possibleWords = [];
+                this.secretWord = '';
+                this.currentRow = 0;
+                this.currentCol = 0;
+                this.focusedCol = 0;
+                this.gameOver = false;
+                this.gameWon = false;
+                this.keyboardState = {};
+                
+                this.loadWords();
+                this.initializeGame();
+                this.setupEventListeners();
+            }
+
+            async loadWords() {
+                try {
+                    // Load secret words for game selection
+                    const secretResponse = await fetch('secrets.txt');
+                    const secretText = await secretResponse.text();
+                    this.secretWordList = secretText.split('\n')
+                        .map(word => word.trim().toLowerCase())
+                        .filter(word => word.length === 5);
+                    
+                    // Load all possible words for validation
+                    const possibleResponse = await fetch('possible_words.txt');
+                    const possibleText = await possibleResponse.text();
+                    this.possibleWords = possibleText.split('\n')
+                        .map(word => word.trim().toLowerCase())
+                        .filter(word => word.length === 5);
+                    
+                    this.selectSecretWord();
+                } catch (error) {
+                    console.error('Error loading words:', error);
+                    // Fallback words if files can't be loaded
+                    this.secretWordList = ['huset', 'borde', 'stole', 'lampe', 'vinde'];
+                    this.possibleWords = ['huset', 'borde', 'stole', 'lampe', 'vinde', 'andre', 'mange', 'flere'];
+                    this.selectSecretWord();
+                }
+            }
+
+            selectSecretWord() {
+                const randomIndex = Math.floor(Math.random() * this.secretWordList.length);
+                this.secretWord = this.secretWordList[randomIndex];
+                console.log('Secret word:', this.secretWord); // For debugging
+            }
+
+            initializeGame() {
+                this.createPlayArea();
+                this.focusCurrentSquare();
+            }
+
+            createPlayArea() {
+                const playArea = document.getElementById('playArea');
+                playArea.innerHTML = '';
+
+                for (let row = 0; row < 6; row++) {
+                    const rowDiv = document.createElement('div');
+                    rowDiv.className = 'row';
+                    rowDiv.dataset.row = row;
+
+                    for (let col = 0; col < 5; col++) {
+                        const square = document.createElement('div');
+                        square.className = 'square';
+                        square.dataset.row = row;
+                        square.dataset.col = col;
+                        square.contentEditable = false;
+                        
+                        // Make current row squares focusable and clickable
+                        if (row === this.currentRow) {
+                            square.tabIndex = 0;
+                            square.addEventListener('click', () => this.selectSquare(col));
+                            square.addEventListener('focus', () => this.selectSquare(col));
+                        }
+                        
+                        rowDiv.appendChild(square);
+                    }
+
+                    playArea.appendChild(rowDiv);
+                }
+            }
+
+            setupEventListeners() {
+                // Physical keyboard events
+                document.addEventListener('keydown', (e) => {
+                    if (this.gameOver) return;
+                    
+                    const key = e.key.toLowerCase();
+                    
+                    if (key === 'enter') {
+                        e.preventDefault();
+                        this.submitWord();
+                    } else if (key === 'backspace') {
+                        e.preventDefault();
+                        this.handleBackspace();
+                    } else if (key === 'arrowleft') {
+                        e.preventDefault();
+                        this.moveSelectionLeft();
+                    } else if (key === 'arrowright') {
+                        e.preventDefault();
+                        this.moveSelectionRight();
+                    } else if (key === 'tab') {
+                        // Let tab work naturally for navigation within current row
+                        const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
+                        if (e.target.classList.contains('square')) {
+                            // Tab navigation is handled by browser, just update our focus tracking
+                            return;
+                        }
+                    } else if (this.isValidLetter(key)) {
+                        e.preventDefault();
+                        this.addLetter(key);
+                    }
+                });
+
+                // Virtual keyboard events
+                document.getElementById('keyboard').addEventListener('click', (e) => {
+                    if (this.gameOver) return;
+                    
+                    const key = e.target.dataset.key;
+                    if (!key) return;
+
+                    if (key === 'Enter') {
+                        this.submitWord();
+                    } else if (key === 'Backspace') {
+                        this.deleteLetter();
+                    } else {
+                        this.addLetter(key.toLowerCase());
+                    }
+                });
+            }
+
+            isValidLetter(letter) {
+                return /^[a-zæøå]$/.test(letter);
+            }
+
+            selectSquare(col) {
+                this.focusedCol = col;
+                this.updateSquareFocus();
+            }
+
+            addLetter(letter) {
+                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                square.textContent = letter.toUpperCase();
+                square.classList.add('filled');
+
+                // Update currentCol to track the rightmost filled position
+                this.updateCurrentCol();
+                
+                // Move focus to next empty square or stay at current if it's the last
+                if (this.focusedCol < 4) {
+                    this.focusedCol++;
+                    this.updateSquareFocus();
+                    // Focus the actual DOM element
+                    const nextSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                    if (nextSquare) {
+                        nextSquare.focus();
+                    }
+                }
+            }
+
+            handleBackspace() {
+                const currentSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                
+                if (currentSquare.textContent) {
+                    // Delete letter from currently focused square
+                    currentSquare.textContent = '';
+                    currentSquare.classList.remove('filled');
+                } else if (this.focusedCol > 0) {
+                    // If current square is empty, move left and delete that letter
+                    this.focusedCol--;
+                    const prevSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                    prevSquare.textContent = '';
+                    prevSquare.classList.remove('filled');
+                    this.updateSquareFocus();
+                    prevSquare.focus();
+                }
+                
+                this.updateCurrentCol();
+            }
+
+            moveSelectionLeft() {
+                if (this.focusedCol > 0) {
+                    this.focusedCol--;
+                    this.updateSquareFocus();
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                    if (square) {
+                        square.focus();
+                    }
+                }
+            }
+
+            moveSelectionRight() {
+                if (this.focusedCol < 4) {
+                    this.focusedCol++;
+                    this.updateSquareFocus();
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                    if (square) {
+                        square.focus();
+                    }
+                }
+            }
+
+            // Keep the old method name for backward compatibility with virtual keyboard
+            deleteLetter() {
+                this.handleBackspace();
+            }
+
+            updateCurrentCol() {
+                // Update currentCol to be the rightmost filled position + 1
+                this.currentCol = 0;
+                for (let col = 0; col < 5; col++) {
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${col}"]`);
+                    if (square.textContent) {
+                        this.currentCol = col + 1;
+                    }
+                }
+            }
+
+            updateSquareFocus() {
+                // Remove focus styling from all squares in current row
+                const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
+                currentRowSquares.forEach(square => {
+                    square.classList.remove('focused');
+                });
+
+                // Add focus styling to the focused square
+                const focusedSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                if (focusedSquare) {
+                    focusedSquare.classList.add('focused');
+                }
+            }
+
+            setupNewRow() {
+                // Remove tabindex and event listeners from previous row
+                const prevRow = this.currentRow - 1;
+                if (prevRow >= 0) {
+                    const prevRowSquares = document.querySelectorAll(`[data-row="${prevRow}"]`);
+                    prevRowSquares.forEach(square => {
+                        square.tabIndex = -1;
+                        square.replaceWith(square.cloneNode(true)); // Remove event listeners
+                    });
+                }
+
+                // Add tabindex and event listeners to current row
+                const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
+                currentRowSquares.forEach((square, index) => {
+                    square.tabIndex = 0;
+                    square.addEventListener('click', () => this.selectSquare(index));
+                    square.addEventListener('focus', () => this.selectSquare(index));
+                });
+            }
+
+            focusCurrentSquare() {
+                this.focusedCol = Math.min(this.currentCol, 4);
+                this.updateSquareFocus();
+                
+                // Focus the actual DOM element
+                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                if (square) {
+                    square.focus();
+                }
+            }
+
+            submitWord() {
+                if (this.currentCol !== 5) {
+                    this.showMessage('Ikke nok bogstaver');
+                    return;
+                }
+
+                const currentWord = this.getCurrentWord().toLowerCase();
+                
+                if (!this.possibleWords.includes(currentWord)) {
+                    this.showMessage('Ordet findes ikke i ordlisten');
+                    return;
+                }
+
+                this.checkWord(currentWord);
+                this.updateKeyboard(currentWord);
+
+                if (currentWord === this.secretWord) {
+                    this.gameWon = true;
+                    this.gameOver = true;
+                    setTimeout(() => this.showGameOver(true), 500);
+                } else if (this.currentRow === 5) {
+                    this.gameOver = true;
+                    setTimeout(() => this.showGameOver(false), 500);
+                } else {
+                    this.currentRow++;
+                    this.currentCol = 0;
+                    this.focusedCol = 0;
+                    this.setupNewRow();
+                    this.focusCurrentSquare();
+                }
+            }
+
+            getCurrentWord() {
+                let word = '';
+                for (let col = 0; col < 5; col++) {
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${col}"]`);
+                    word += square.textContent;
+                }
+                return word;
+            }
+
+            checkWord(guessWord) {
+                const secretArray = this.secretWord.split('');
+                const guessArray = guessWord.split('');
+                const result = new Array(5).fill('absent');
+                const secretUsed = new Array(5).fill(false);
+
+                // First pass: mark correct positions (green)
+                for (let i = 0; i < 5; i++) {
+                    if (guessArray[i] === secretArray[i]) {
+                        result[i] = 'correct';
+                        secretUsed[i] = true;
+                    }
+                }
+
+                // Second pass: mark present letters (orange)
+                for (let i = 0; i < 5; i++) {
+                    if (result[i] !== 'correct') {
+                        for (let j = 0; j < 5; j++) {
+                            if (!secretUsed[j] && guessArray[i] === secretArray[j]) {
+                                result[i] = 'present';
+                                secretUsed[j] = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Apply colors to squares with animation
+                for (let col = 0; col < 5; col++) {
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${col}"]`);
+                    setTimeout(() => {
+                        square.classList.add(result[col]);
+                    }, col * 100);
+                }
+
+                return result;
+            }
+
+            updateKeyboard(guessWord) {
+                const result = this.checkWord(guessWord);
+                
+                for (let i = 0; i < 5; i++) {
+                    const letter = guessWord[i];
+                    const status = result[i];
+                    
+                    // Update keyboard state (prioritize better status)
+                    if (!this.keyboardState[letter] || 
+                        (this.keyboardState[letter] === 'absent' && status !== 'absent') ||
+                        (this.keyboardState[letter] === 'present' && status === 'correct')) {
+                        this.keyboardState[letter] = status;
+                    }
+                }
+
+                // Apply colors to keyboard
+                Object.entries(this.keyboardState).forEach(([letter, status]) => {
+                    const key = document.querySelector(`[data-key="${letter}"]`);
+                    if (key) {
+                        key.classList.remove('correct', 'present', 'absent');
+                        key.classList.add(status);
+                    }
+                });
+            }
+
+            showMessage(text) {
+                const message = document.getElementById('message');
+                message.textContent = text;
+                message.classList.add('show');
+                
+                setTimeout(() => {
+                    message.classList.remove('show');
+                }, 2000);
+            }
+
+            showGameOver(won) {
+                const gameOverDiv = document.getElementById('gameOver');
+                
+                if (won) {
+                    gameOverDiv.innerHTML = `
+                        <h2>🎉 Tillykke!</h2>
+                        <p>Du gættede ordet i ${this.currentRow + 1} forsøg!</p>
+                        <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
+                        <button class="restart-btn" onclick="location.reload()">Spil igen</button>
+                    `;
+                } else {
+                    gameOverDiv.innerHTML = `
+                        <h2>😞 Spillet er slut</h2>
+                        <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
+                        <button class="restart-btn" onclick="location.reload()">Prøv igen</button>
+                    `;
+                }
+                
+                gameOverDiv.style.display = 'block';
+            }
+        }
+
+        // Initialize the game when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new OrddleGame();
+        });
+    </script>
+</body>
+</html>
