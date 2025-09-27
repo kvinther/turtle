@@ -78,13 +78,7 @@
 
         .square:focus {
             outline: none;
-            border-color: #ffffff;
-            box-shadow: 0 0 0 2px #ffffff;
-        }
-
-        .square.focused {
-            border-color: #ffffff;
-            box-shadow: 0 0 0 2px #ffffff;
+            border-color: #565758;
         }
 
         .square.filled {
@@ -296,7 +290,6 @@
                 this.secretWord = '';
                 this.currentRow = 0;
                 this.currentCol = 0;
-                this.focusedCol = 0;
                 this.gameOver = false;
                 this.gameWon = false;
                 this.keyboardState = {};
@@ -308,14 +301,14 @@
 
             async loadWords() {
                 try {
-                    // Load secret words for game selection
-                    const secretResponse = await fetch('secrets.txt');
+                    // Load secret words for game selection (smaller curated list)
+                    const secretResponse = await fetch('words.txt');
                     const secretText = await secretResponse.text();
                     this.secretWordList = secretText.split('\n')
                         .map(word => word.trim().toLowerCase())
                         .filter(word => word.length === 5);
                     
-                    // Load all possible words for validation
+                    // Load all possible words for validation (comprehensive list)
                     const possibleResponse = await fetch('possible_words.txt');
                     const possibleText = await possibleResponse.text();
                     this.possibleWords = possibleText.split('\n')
@@ -358,14 +351,6 @@
                         square.dataset.row = row;
                         square.dataset.col = col;
                         square.contentEditable = false;
-                        
-                        // Make current row squares focusable and clickable
-                        if (row === this.currentRow) {
-                            square.tabIndex = 0;
-                            square.addEventListener('click', () => this.selectSquare(col));
-                            square.addEventListener('focus', () => this.selectSquare(col));
-                        }
-                        
                         rowDiv.appendChild(square);
                     }
 
@@ -381,26 +366,10 @@
                     const key = e.key.toLowerCase();
                     
                     if (key === 'enter') {
-                        e.preventDefault();
                         this.submitWord();
                     } else if (key === 'backspace') {
-                        e.preventDefault();
-                        this.handleBackspace();
-                    } else if (key === 'arrowleft') {
-                        e.preventDefault();
-                        this.moveSelectionLeft();
-                    } else if (key === 'arrowright') {
-                        e.preventDefault();
-                        this.moveSelectionRight();
-                    } else if (key === 'tab') {
-                        // Let tab work naturally for navigation within current row
-                        const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
-                        if (e.target.classList.contains('square')) {
-                            // Tab navigation is handled by browser, just update our focus tracking
-                            return;
-                        }
+                        this.deleteLetter();
                     } else if (this.isValidLetter(key)) {
-                        e.preventDefault();
                         this.addLetter(key);
                     }
                 });
@@ -426,131 +395,39 @@
                 return /^[a-zæøå]$/.test(letter);
             }
 
-            selectSquare(col) {
-                this.focusedCol = col;
-                this.updateSquareFocus();
-            }
-
             addLetter(letter) {
-                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
+                if (this.currentCol >= 5) return;
+
+                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
                 square.textContent = letter.toUpperCase();
                 square.classList.add('filled');
 
-                // Update currentCol to track the rightmost filled position
-                this.updateCurrentCol();
-                
-                // Move focus to next empty square or stay at current if it's the last
-                if (this.focusedCol < 4) {
-                    this.focusedCol++;
-                    this.updateSquareFocus();
-                    // Focus the actual DOM element
-                    const nextSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                    if (nextSquare) {
-                        nextSquare.focus();
-                    }
-                }
+                this.currentCol++;
+                this.focusCurrentSquare();
             }
 
-            handleBackspace() {
-                const currentSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                
-                if (currentSquare.textContent) {
-                    // Delete letter from currently focused square
-                    currentSquare.textContent = '';
-                    currentSquare.classList.remove('filled');
-                } else if (this.focusedCol > 0) {
-                    // If current square is empty, move left and delete that letter
-                    this.focusedCol--;
-                    const prevSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                    prevSquare.textContent = '';
-                    prevSquare.classList.remove('filled');
-                    this.updateSquareFocus();
-                    prevSquare.focus();
-                }
-                
-                this.updateCurrentCol();
-            }
-
-            moveSelectionLeft() {
-                if (this.focusedCol > 0) {
-                    this.focusedCol--;
-                    this.updateSquareFocus();
-                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                    if (square) {
-                        square.focus();
-                    }
-                }
-            }
-
-            moveSelectionRight() {
-                if (this.focusedCol < 4) {
-                    this.focusedCol++;
-                    this.updateSquareFocus();
-                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                    if (square) {
-                        square.focus();
-                    }
-                }
-            }
-
-            // Keep the old method name for backward compatibility with virtual keyboard
             deleteLetter() {
-                this.handleBackspace();
-            }
+                if (this.currentCol === 0) return;
 
-            updateCurrentCol() {
-                // Update currentCol to be the rightmost filled position + 1
-                this.currentCol = 0;
-                for (let col = 0; col < 5; col++) {
-                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${col}"]`);
-                    if (square.textContent) {
-                        this.currentCol = col + 1;
-                    }
-                }
-            }
-
-            updateSquareFocus() {
-                // Remove focus styling from all squares in current row
-                const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
-                currentRowSquares.forEach(square => {
-                    square.classList.remove('focused');
-                });
-
-                // Add focus styling to the focused square
-                const focusedSquare = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                if (focusedSquare) {
-                    focusedSquare.classList.add('focused');
-                }
-            }
-
-            setupNewRow() {
-                // Remove tabindex and event listeners from previous row
-                const prevRow = this.currentRow - 1;
-                if (prevRow >= 0) {
-                    const prevRowSquares = document.querySelectorAll(`[data-row="${prevRow}"]`);
-                    prevRowSquares.forEach(square => {
-                        square.tabIndex = -1;
-                        square.replaceWith(square.cloneNode(true)); // Remove event listeners
-                    });
-                }
-
-                // Add tabindex and event listeners to current row
-                const currentRowSquares = document.querySelectorAll(`[data-row="${this.currentRow}"]`);
-                currentRowSquares.forEach((square, index) => {
-                    square.tabIndex = 0;
-                    square.addEventListener('click', () => this.selectSquare(index));
-                    square.addEventListener('focus', () => this.selectSquare(index));
-                });
+                this.currentCol--;
+                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
+                square.textContent = '';
+                square.classList.remove('filled');
+                this.focusCurrentSquare();
             }
 
             focusCurrentSquare() {
-                this.focusedCol = Math.min(this.currentCol, 4);
-                this.updateSquareFocus();
-                
-                // Focus the actual DOM element
-                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.focusedCol}"]`);
-                if (square) {
-                    square.focus();
+                // Remove focus from all squares
+                document.querySelectorAll('.square').forEach(square => {
+                    square.style.borderColor = '#3a3a3c';
+                });
+
+                // Focus current square
+                if (this.currentCol < 5) {
+                    const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
+                    if (square) {
+                        square.style.borderColor = '#565758';
+                    }
                 }
             }
 
@@ -580,8 +457,6 @@
                 } else {
                     this.currentRow++;
                     this.currentCol = 0;
-                    this.focusedCol = 0;
-                    this.setupNewRow();
                     this.focusCurrentSquare();
                 }
             }
