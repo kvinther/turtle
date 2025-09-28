@@ -1,4 +1,4 @@
-# ORDLE 
+# TURTLE 
 We will build browser based game similar to Wordle, where the player will try to guess a 5-letter word.
 
 ## The overall game loop

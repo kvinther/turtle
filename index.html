@@ -383,6 +383,12 @@
                     } else if (key === ' ' || key === 'spacebar') {
                         e.preventDefault(); // Prevent page scrolling
                         this.skipLetter();
+                    } else if (key === 'arrowleft') {
+                        e.preventDefault(); // Prevent default browser behavior
+                        this.moveLeft();
+                    } else if (key === 'arrowright') {
+                        e.preventDefault(); // Prevent default browser behavior
+                        this.moveRight();
                     } else if (this.isValidLetter(key)) {
                         this.addLetter(key);
                     }
@@ -413,6 +419,20 @@
                 if (col < 0 || col > 4) return;
                 this.currentCol = col;
                 this.focusCurrentSquare();
+            }
+
+            moveLeft() {
+                if (this.currentCol > 0) {
+                    this.currentCol--;
+                    this.focusCurrentSquare();
+                }
+            }
+
+            moveRight() {
+                if (this.currentCol < 4) {
+                    this.currentCol++;
+                    this.focusCurrentSquare();
+                }
             }
 
             addLetter(letter) {
