@@ -380,6 +380,8 @@
                         this.submitWord();
                     } else if (key === 'backspace') {
                         this.deleteLetter();
+                    } else if (key === 'delete') {
+                        this.deleteCurrentLetter();
                     } else if (key === ' ' || key === 'spacebar') {
                         e.preventDefault(); // Prevent page scrolling
                         this.skipLetter();
@@ -479,6 +481,14 @@
                     prevSquare.classList.remove('filled');
                 }
                 
+                this.focusCurrentSquare();
+            }
+
+            deleteCurrentLetter() {
+                // Delete key: only delete current letter, don't move cursor
+                const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
+                square.textContent = '';
+                square.classList.remove('filled');
                 this.focusCurrentSquare();
             }
 
