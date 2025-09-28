@@ -15,6 +15,14 @@ if (!fs.existsSync(downvotesFile)) {
     fs.writeFileSync(downvotesFile, '# Downvoted Words \n');
 }
 
+// Cache for word lists to avoid reading files repeatedly
+let wordListCache = {
+    allSecretWords: null,
+    possibleWords: null,
+    downvotedWords: null,
+    lastDownvoteUpdate: 0
+};
+
 // API endpoint to save downvoted words
 app.post('/api/downvote', (req, res) => {
     try {
@@ -32,6 +40,10 @@ app.post('/api/downvote', (req, res) => {
                 res.status(500).json({ error: 'Failed to save downvote' });
             } else {
                 console.log(`Downvoted word saved: ${word}`);
+                
+                // Refresh the downvoted words cache immediately
+                refreshDownvotedWordsCache();
+                
                 res.json({ success: true, word: word });
             }
         });
@@ -42,17 +54,46 @@ app.post('/api/downvote', (req, res) => {
     }
 });
 
-// Function to read and filter words from words.txt (excluding downvoted)
+// Function to load all secret words from words.txt (cached)
+function loadAllSecretWords() {
+    if (wordListCache.allSecretWords === null) {
+        try {
+            const wordsContent = fs.readFileSync('data/words.txt', 'utf8');
+            wordListCache.allSecretWords = wordsContent.split('\n')
+                .map(word => word.trim().toLowerCase())
+                .filter(word => word.length === 5);
+            console.log(`Loaded ${wordListCache.allSecretWords.length} secret words from words.txt`);
+        } catch (error) {
+            console.error('Error loading secret words:', error);
+            wordListCache.allSecretWords = ['huset', 'borde', 'stole', 'lampe', 'vinde'];
+        }
+    }
+    return wordListCache.allSecretWords;
+}
+
+// Function to refresh downvoted words cache
+function refreshDownvotedWordsCache() {
+    wordListCache.downvotedWords = getDownvotedWords();
+    wordListCache.lastDownvoteUpdate = Date.now();
+    console.log(`Refreshed downvoted words cache: ${wordListCache.downvotedWords.size} words excluded`);
+    return wordListCache.downvotedWords;
+}
+
+// Function to get cached downvoted words (with automatic refresh if stale)
+function getCachedDownvotedWords() {
+    const currentTime = Date.now();
+    // Refresh if cache is null or older than 30 seconds (for safety)
+    if (wordListCache.downvotedWords === null || currentTime > wordListCache.lastDownvoteUpdate + 30000) {
+        return refreshDownvotedWordsCache();
+    }
+    return wordListCache.downvotedWords;
+}
+
+// Function to get available secret words (excluding downvoted)
 function getAvailableSecretWords() {
     try {
-        // Read words.txt
-        const wordsContent = fs.readFileSync('data/words.txt', 'utf8');
-        const allWords = wordsContent.split('\n')
-            .map(word => word.trim().toLowerCase())
-            .filter(word => word.length === 5);
-        
-        // Get downvoted words
-        const downvotedWords = getDownvotedWords();
+        const allWords = loadAllSecretWords();
+        const downvotedWords = getCachedDownvotedWords();
         
         // Filter out downvoted words
         const availableWords = allWords.filter(word => !downvotedWords.has(word));
@@ -60,29 +101,31 @@ function getAvailableSecretWords() {
         return availableWords;
     } catch (error) {
         console.error('Error getting available secret words:', error);
-        return [];
+        return ['huset', 'borde', 'stole', 'lampe', 'vinde']; // fallback
     }
 }
 
-// Function to read possible words for validation
-function getPossibleWords() {
-    try {
-        const content = fs.readFileSync('data/possible_words.txt', 'utf8');
-        const words = content.split('\n')
-            .map(word => word.trim().toLowerCase())
-            .filter(word => word.length === 5);
-        
-            // Get downvoted words
-        const downvotedWords = getDownvotedWords();
-        
-        // Filter out downvoted words
-        const availableWords = words.filter(word => !downvotedWords.has(word));
-
-        return new Set(availableWords);
-    } catch (error) {
-        console.error('Error reading possible words:', error);
-        return new Set();
+// Function to load all possible words for validation (cached)
+function loadAllPossibleWords() {
+    if (wordListCache.possibleWords === null) {
+        try {
+            const content = fs.readFileSync('data/possible_words.txt', 'utf8');
+            const words = content.split('\n')
+                .map(word => word.trim().toLowerCase())
+                .filter(word => word.length === 5);
+            wordListCache.possibleWords = new Set(words);
+            console.log(`Loaded ${words.length} possible words from possible_words.txt`);
+        } catch (error) {
+            console.error('Error reading possible words:', error);
+            wordListCache.possibleWords = new Set(['huset', 'borde', 'stole', 'lampe', 'vinde', 'andre', 'mange', 'flere']);
+        }
     }
+    return wordListCache.possibleWords;
+}
+
+// Function to get possible words for validation (includes downvoted words for validation)
+function getPossibleWords() {
+    return loadAllPossibleWords();
 }
 
 // API endpoint to get a new secret word
