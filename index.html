@@ -241,6 +241,44 @@
             margin: 10px 0;
         }
 
+        .row-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .row-downvote-btn {
+            background-color: #3a3a3c;
+            color: #818384;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            opacity: 0;
+            min-width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .row-downvote-btn:hover {
+            background-color: #d73027;
+            color: white;
+        }
+
+        .row-downvote-btn.visible {
+            opacity: 1;
+        }
+
+        .row-downvote-btn.voted {
+            background-color: #d73027;
+            color: white;
+            cursor: default;
+        }
+
         @media (max-width: 480px) {
             .square {
                 width: 50px;
@@ -363,6 +401,10 @@
                 playArea.innerHTML = '';
 
                 for (let row = 0; row < 6; row++) {
+                    // Create container for row + downvote button
+                    const rowContainer = document.createElement('div');
+                    rowContainer.className = 'row-container';
+                    
                     const rowDiv = document.createElement('div');
                     rowDiv.className = 'row';
                     rowDiv.dataset.row = row;
@@ -383,7 +425,20 @@
                         rowDiv.appendChild(square);
                     }
 
-                    playArea.appendChild(rowDiv);
+                    // Create downvote button for this row
+                    const downvoteBtn = document.createElement('button');
+                    downvoteBtn.className = 'row-downvote-btn';
+                    downvoteBtn.dataset.row = row;
+                    downvoteBtn.innerHTML = '👎';
+                    downvoteBtn.title = 'Nedstem dette ord';
+                    
+                    downvoteBtn.addEventListener('click', () => {
+                        this.downvoteRowWord(row);
+                    });
+
+                    rowContainer.appendChild(rowDiv);
+                    rowContainer.appendChild(downvoteBtn);
+                    playArea.appendChild(rowContainer);
                 }
             }
 
@@ -568,13 +623,20 @@
                     this.updateKeyboard(lowerWord);
 
                     if (lowerWord === this.secretWord) {
+                        // Show downvote button for the winning row
+                        this.showRowDownvoteButton(this.currentRow);
                         this.gameWon = true;
                         this.gameOver = true;
                         setTimeout(() => this.showGameOver(true), 500);
                     } else if (this.currentRow === 5) {
+                        // Show downvote button for the final row
+                        this.showRowDownvoteButton(this.currentRow);
                         this.gameOver = true;
                         setTimeout(() => this.showGameOver(false), 500);
                     } else {
+                        // Show downvote button for the completed row
+                        this.showRowDownvoteButton(this.currentRow);
+                        
                         this.currentRow++;
                         this.currentCol = 0;
                         this.focusCurrentSquare();
@@ -729,6 +791,65 @@
                 }
                 
                 console.log('All downvoted words:', Array.from(this.downvotedWords));
+            }
+
+            showRowDownvoteButton(rowIndex) {
+                const downvoteBtn = document.querySelector(`[data-row="${rowIndex}"].row-downvote-btn`);
+                if (downvoteBtn) {
+                    downvoteBtn.classList.add('visible');
+                }
+            }
+
+            getRowWord(rowIndex) {
+                let word = '';
+                for (let col = 0; col < 5; col++) {
+                    const square = document.querySelector(`[data-row="${rowIndex}"][data-col="${col}"]`);
+                    word += square.textContent || '';
+                }
+                return word.toLowerCase();
+            }
+
+            async downvoteRowWord(rowIndex) {
+                const word = this.getRowWord(rowIndex);
+                
+                if (!word || word.length !== 5) {
+                    this.showMessage('Ingen gyldig ord at nedsteme');
+                    return;
+                }
+
+                this.downvotedWords.add(word);
+                
+                // Update button state
+                const downvoteBtn = document.querySelector(`[data-row="${rowIndex}"].row-downvote-btn`);
+                if (downvoteBtn) {
+                    downvoteBtn.classList.add('voted');
+                    downvoteBtn.innerHTML = '✓';
+                    downvoteBtn.disabled = true;
+                    downvoteBtn.title = 'Nedstemt';
+                }
+                
+                // Send to backend
+                try {
+                    const response = await fetch('/api/downvote', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ word: word })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        console.log(`Row word downvoted: ${result.word}`);
+                        this.showMessage(`"${word.toUpperCase()}" er nedstemt`);
+                    } else {
+                        console.error('Failed to save row downvote to server');
+                        this.showMessage(`"${word.toUpperCase()}" nedstemt (ikke gemt)`);
+                    }
+                } catch (error) {
+                    console.error('Error saving row downvote:', error);
+                    this.showMessage(`"${word.toUpperCase()}" nedstemt (offline)`);
+                }
             }
 
             showGameOver(won) {
