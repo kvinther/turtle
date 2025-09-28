@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TURTLE - Danish Word Game</title>
+    <title>TURTLE 🐢 - Danish Word Game</title>
     <style>
         * {
             margin: 0;
@@ -321,8 +321,6 @@
     <script>
         class OrddleGame {
             constructor() {
-                this.secretWordList = [];
-                this.possibleWords = [];
                 this.secretWord = '';
                 this.currentRow = 0;
                 this.currentCol = 0;
@@ -331,46 +329,33 @@
                 this.keyboardState = {};
                 this.downvotedWords = new Set(); // Track downvoted words
                 
-                this.loadWords();
                 this.initializeGame();
                 this.setupEventListeners();
             }
 
-            async loadWords() {
-                try {
-                    // Load secret words for game selection (smaller curated list)
-                    const secretResponse = await fetch('words.txt');
-                    const secretText = await secretResponse.text();
-                    this.secretWordList = secretText.split('\n')
-                        .map(word => word.trim().toLowerCase())
-                        .filter(word => word.length === 5);
-                    
-                    // Load all possible words for validation (comprehensive list)
-                    const possibleResponse = await fetch('possible_words.txt');
-                    const possibleText = await possibleResponse.text();
-                    this.possibleWords = possibleText.split('\n')
-                        .map(word => word.trim().toLowerCase())
-                        .filter(word => word.length === 5);
-                    
-                    this.selectSecretWord();
-                } catch (error) {
-                    console.error('Error loading words:', error);
-                    // Fallback words if files can't be loaded
-                    this.secretWordList = ['huset', 'borde', 'stole', 'lampe', 'vinde'];
-                    this.possibleWords = ['huset', 'borde', 'stole', 'lampe', 'vinde', 'andre', 'mange', 'flere'];
-                    this.selectSecretWord();
-                }
-            }
-
-            selectSecretWord() {
-                const randomIndex = Math.floor(Math.random() * this.secretWordList.length);
-                this.secretWord = this.secretWordList[randomIndex];
-                console.log('Secret word:', this.secretWord); // For debugging
-            }
-
-            initializeGame() {
+            async initializeGame() {
+                await this.selectSecretWord();
                 this.createPlayArea();
                 this.focusCurrentSquare();
+            }
+
+            async selectSecretWord() {
+                try {
+                    const response = await fetch('/api/secret-word');
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        this.secretWord = data.word;
+                        console.log(`Secret word selected: ${this.secretWord} (${data.totalAvailable} words available)`);
+                    } else {
+                        throw new Error(data.error || 'Failed to get secret word');
+                    }
+                } catch (error) {
+                    console.error('Error selecting secret word:', error);
+                    // Fallback word
+                    this.secretWord = 'huset';
+                    console.log('Using fallback secret word:', this.secretWord);
+                }
             }
 
             createPlayArea() {
@@ -546,7 +531,7 @@
                 }
             }
 
-            submitWord() {
+            async submitWord() {
                 const currentWord = this.getCurrentWord();
                 
                 // Check if word has exactly 5 characters (no empty squares)
@@ -555,27 +540,49 @@
                     return;
                 }
 
-                const lowerWord = currentWord.toLowerCase();
-                
-                if (!this.possibleWords.includes(lowerWord)) {
-                    this.showMessage('Ordet findes ikke i ordlisten');
-                    return;
-                }
+                // Validate word using API
+                try {
+                    const response = await fetch('/api/validate-word', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ word: currentWord })
+                    });
+                    
+                    const validation = await response.json();
+                    
+                    if (!response.ok) {
+                        this.showMessage('Fejl ved validering af ord');
+                        return;
+                    }
+                    
+                    if (!validation.valid) {
+                        this.showMessage('Ordet findes ikke i ordlisten');
+                        return;
+                    }
+                    
+                    const lowerWord = validation.word;
+                    
+                    this.checkWord(lowerWord);
+                    this.updateKeyboard(lowerWord);
 
-                this.checkWord(lowerWord);
-                this.updateKeyboard(lowerWord);
-
-                if (lowerWord === this.secretWord) {
-                    this.gameWon = true;
-                    this.gameOver = true;
-                    setTimeout(() => this.showGameOver(true), 500);
-                } else if (this.currentRow === 5) {
-                    this.gameOver = true;
-                    setTimeout(() => this.showGameOver(false), 500);
-                } else {
-                    this.currentRow++;
-                    this.currentCol = 0;
-                    this.focusCurrentSquare();
+                    if (lowerWord === this.secretWord) {
+                        this.gameWon = true;
+                        this.gameOver = true;
+                        setTimeout(() => this.showGameOver(true), 500);
+                    } else if (this.currentRow === 5) {
+                        this.gameOver = true;
+                        setTimeout(() => this.showGameOver(false), 500);
+                    } else {
+                        this.currentRow++;
+                        this.currentCol = 0;
+                        this.focusCurrentSquare();
+                    }
+                    
+                } catch (error) {
+                    console.error('Error validating word:', error);
+                    this.showMessage('Fejl ved validering af ord');
                 }
             }
 
@@ -661,7 +668,7 @@
                 }, 2000);
             }
 
-            restartGame() {
+            async restartGame() {
                 // Reset game state
                 this.currentRow = 0;
                 this.currentCol = 0;
@@ -670,7 +677,7 @@
                 this.keyboardState = {};
                 
                 // Select new secret word
-                this.selectSecretWord();
+                await this.selectSecretWord();
                 
                 // Clear the board
                 this.createPlayArea();
@@ -687,21 +694,41 @@
                 this.focusCurrentSquare();
             }
 
-            downvoteWord() {
+            async downvoteWord() {
                 this.downvotedWords.add(this.secretWord);
-                console.log(`Downvoted word: ${this.secretWord}`);
-                console.log('All downvoted words:', Array.from(this.downvotedWords));
                 
-                // Update button state
+                // Update button state immediately for better UX
                 const downvoteBtn = document.querySelector('.downvote-btn');
                 if (downvoteBtn) {
                     downvoteBtn.classList.add('voted');
-                    downvoteBtn.innerHTML = '👎 Nedstemt';
+                    downvoteBtn.innerHTML = '👎 Buuh!';
                     downvoteBtn.disabled = true;
                 }
                 
-                // Show feedback message
-                this.showMessage('Ordet er nedstemt');
+                // Send to backend
+                try {
+                    const response = await fetch('/api/downvote', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ word: this.secretWord })
+                    });
+                    
+                    if (response.ok) {
+                        const result = await response.json();
+                        console.log(`Downvoted word saved to server: ${result.word}`);
+                        this.showMessage('Ordet er nedstemt og gemt');
+                    } else {
+                        console.error('Failed to save downvote to server');
+                        this.showMessage('Ordet er nedstemt (ikke gemt på server)');
+                    }
+                } catch (error) {
+                    console.error('Error saving downvote:', error);
+                    this.showMessage('Ordet er nedstemt (offline)');
+                }
+                
+                console.log('All downvoted words:', Array.from(this.downvotedWords));
             }
 
             showGameOver(won) {
