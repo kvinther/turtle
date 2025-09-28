@@ -372,9 +372,15 @@
             setupEventListeners() {
                 // Physical keyboard events
                 document.addEventListener('keydown', (e) => {
-                    if (this.gameOver) return;
-                    
                     const key = e.key.toLowerCase();
+                    
+                    // If game is over, only allow Enter to restart
+                    if (this.gameOver) {
+                        if (key === 'enter') {
+                            this.restartGame();
+                        }
+                        return;
+                    }
                     
                     if (key === 'enter') {
                         this.submitWord();
@@ -622,6 +628,32 @@
                 }, 2000);
             }
 
+            restartGame() {
+                // Reset game state
+                this.currentRow = 0;
+                this.currentCol = 0;
+                this.gameOver = false;
+                this.gameWon = false;
+                this.keyboardState = {};
+                
+                // Select new secret word
+                this.selectSecretWord();
+                
+                // Clear the board
+                this.createPlayArea();
+                
+                // Reset keyboard colors
+                document.querySelectorAll('.key').forEach(key => {
+                    key.classList.remove('correct', 'present', 'absent');
+                });
+                
+                // Hide game over screen
+                document.getElementById('gameOver').style.display = 'none';
+                
+                // Focus first square
+                this.focusCurrentSquare();
+            }
+
             showGameOver(won) {
                 const gameOverDiv = document.getElementById('gameOver');
                 
@@ -630,13 +662,15 @@
                         <h2>🎉 Tillykke!</h2>
                         <p>Du gættede ordet i ${this.currentRow + 1} forsøg!</p>
                         <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
-                        <button class="restart-btn" onclick="location.reload()">Spil igen</button>
+                        <p style="margin-top: 20px; color: #818384;">Tryk Enter for at spille igen</p>
+                        <button class="restart-btn" onclick="game.restartGame()">Spil igen</button>
                     `;
                 } else {
                     gameOverDiv.innerHTML = `
                         <h2>😞 Spillet er slut</h2>
                         <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
-                        <button class="restart-btn" onclick="location.reload()">Prøv igen</button>
+                        <p style="margin-top: 20px; color: #818384;">Tryk Enter for at prøve igen</p>
+                        <button class="restart-btn" onclick="game.restartGame()">Prøv igen</button>
                     `;
                 }
                 
@@ -645,8 +679,9 @@
         }
 
         // Initialize the game when the page loads
+        let game;
         document.addEventListener('DOMContentLoaded', () => {
-            new OrddleGame();
+            game = new OrddleGame();
         });
     </script>
 </body>
