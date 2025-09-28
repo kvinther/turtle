@@ -913,7 +913,6 @@ blond
 blost
 blote
 blots
-blott
 blues
 bluff
 blufr
@@ -3567,6 +3566,8 @@ høves
 høvet
 høvle
 høvls
+håber
+håbet
 iband
 ibank
 ibens
@@ -6770,7 +6771,6 @@ plapr
 plase
 plask
 plats
-platt
 plebs
 pleje
 plejl

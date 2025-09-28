@@ -17,23 +17,17 @@ if (!fs.existsSync(downvotesFile)) {
 
 // Cache for word lists to avoid reading files repeatedly
 let wordListCache = {
-    allSecretWords: null,
-    possibleWords: null,
+    words: null,
     downvotedWords: null,
     lastDownvoteUpdate: 0
 };
 
 function initializeWordListCache() {
-    
+
     try {
         // Load all secret words
         const wordsContent = fs.readFileSync('data/words.txt', 'utf8');
-        wordListCache.allSecretWords = wordsContent.split('\n')
-            .map(word => word.trim().toLowerCase())
-            .filter(word => word.length === 5);
-
-        // Load all possible words
-        wordListCache.possibleWords = wordsContent.split('\n')
+        wordListCache.words = wordsContent.split('\n')
             .map(word => word.trim().toLowerCase())
             .filter(word => word.length === 5);
 
@@ -49,64 +43,51 @@ function initializeWordListCache() {
     }
 }
 
-
 // Function to refresh downvoted words cache
 function refreshCache() {
 
-    // Remove all downvoted words from the possible words cache
-    wordListCache.possibleWords = Array.from(wordListCache.possibleWords).filter(word => !wordListCache.downvotedWords.has(word));
-    wordListCache.allSecretWords = Array.from(wordListCache.allSecretWords).filter(word => !wordListCache.downvotedWords.has(word));
-
+    // Remove all downvoted words from the words cache
+    wordListCache.words = Array.from(wordListCache.words).filter(word => !wordListCache.downvotedWords.has(word));
     console.log(`Refreshed downvoted words cache: ${wordListCache.downvotedWords.size} words excluded`);
     return wordListCache.downvotedWords;
 }
 
-
 // Function to get available secret words (excluding downvoted)
-function getAvailableSecretWords() {
-    if (wordListCache.allSecretWords === null) {
+function getAvailableWords() {
+    if (wordListCache.words === null) {
         initializeWordListCache();
     }
-    return wordListCache.allSecretWords;
-}
-
-
-// Function to get possible words for validation (includes downvoted words for validation)
-function getPossibleWords() {
-    if (wordListCache.possibleWords === null) {
-        initializeWordListCache();
-    }
-    return wordListCache.possibleWords;
+    return wordListCache.words;
 }
 
 // API endpoint to save downvoted words
 app.post('/api/downvote', (req, res) => {
     try {
         const { word } = req.body;
-        
+
         if (!word) {
             return res.status(400).json({ error: 'Word is required' });
         }
-        
+
         const logEntry = `${word.toLowerCase()}\n`;
-        
+
         fs.appendFile(downvotesFile, logEntry, (err) => {
             if (err) {
                 console.error('Error saving downvote:', err);
                 res.status(500).json({ error: 'Failed to save downvote' });
             } else {
                 console.log(`Downvoted word saved: ${word}`);
-                
+
                 // Refresh the downvoted words cache immediately
                 refreshCache();
-                
+
                 res.json({ success: true, word: word });
             }
         });
 
         wordListCache.lastDownvoteUpdate = Date.now();
         refreshCache();
-        
+
     } catch (error) {
         console.error('Error processing downvote:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -118,22 +99,22 @@ app.post('/api/downvote', (req, res) => {
 // API endpoint to get a new secret word
 app.get('/api/secret-word', (req, res) => {
     try {
-        const availableWords = getAvailableSecretWords();
-        
+        const availableWords = getAvailableWords();
+
         if (availableWords.length === 0) {
             return res.status(500).json({ error: 'No words available for selection' });
         }
-        
+
         const randomIndex = Math.floor(Math.random() * availableWords.length);
         const secretWord = availableWords[randomIndex];
-        
+
         console.log(`Selected secret word: xxxxx (from ${availableWords.length} available words)`);
-        
+
         res.json({
             word: secretWord,
             totalAvailable: availableWords.length
         });
-        
+
     } catch (error) {
         console.error('Error selecting secret word:', error);
         res.status(500).json({ error: 'Failed to select secret word' });
@@ -144,28 +125,28 @@ app.get('/api/secret-word', (req, res) => {
 app.post('/api/validate-word', (req, res) => {
     try {
         const { word } = req.body;
-        
+
         if (!word) {
             return res.status(400).json({ error: 'Word is required' });
         }
-        
+
         const normalizedWord = word.trim().toLowerCase();
-        
+
         if (normalizedWord.length !== 5) {
             return res.json({ valid: false, reason: 'Word must be 5 letters' });
         }
-        
-        const possibleWords = getPossibleWords();
-        const isValid = possibleWords.includes(normalizedWord);
-        
+
+        const availableWords = getAvailableWords();
+        const isValid = availableWords.includes(normalizedWord);
+
         console.log(`Word validation: "${normalizedWord}" = ${isValid}`);
-        
+
         res.json({
             valid: isValid,
             word: normalizedWord,
             reason: isValid ? 'Valid word' : 'Word not found in dictionary'
         });
-        
+
     } catch (error) {
         console.error('Error validating word:', error);
         res.status(500).json({ error: 'Failed to validate word' });

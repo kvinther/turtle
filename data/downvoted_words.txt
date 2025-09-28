@@ -8,7 +8,6 @@ gumps
 rijer
 numne
 viset
-
 pægle
 hovns
 nævns
@@ -19,3 +18,7 @@ kanos
 lagie
 konks
 gøles
+blott
+ølers
+kadis
+ittes
