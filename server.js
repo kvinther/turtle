@@ -72,7 +72,13 @@ function getPossibleWords() {
             .map(word => word.trim().toLowerCase())
             .filter(word => word.length === 5);
         
-        return new Set(words);
+            // Get downvoted words
+        const downvotedWords = getDownvotedWords();
+        
+        // Filter out downvoted words
+        const availableWords = words.filter(word => !downvotedWords.has(word));
+
+        return new Set(availableWords);
     } catch (error) {
         console.error('Error reading possible words:', error);
         return new Set();

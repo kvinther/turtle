@@ -279,6 +279,33 @@
             cursor: default;
         }
 
+        .row-dictionary-btn {
+            background-color: #3a3a3c;
+            color: #818384;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 3px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            opacity: 0;
+            min-width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+        }
+
+        .row-dictionary-btn:hover {
+            background-color: #6aaa64;
+            color: white;
+        }
+
+        .row-dictionary-btn.visible {
+            opacity: 1;
+        }
+
         @media (max-width: 480px) {
             .square {
                 width: 50px;
@@ -300,7 +327,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>TURTLE</h1>
+        <h1>🐢 TURTLE 🐢</h1>
         <p>Gæt det danske 5-bogstav ord på 6 forsøg</p>
     </div>
 
@@ -436,8 +463,20 @@
                         this.downvoteRowWord(row);
                     });
 
+                    // Create dictionary lookup button for this row
+                    const dictionaryBtn = document.createElement('button');
+                    dictionaryBtn.className = 'row-dictionary-btn';
+                    dictionaryBtn.dataset.row = row;
+                    dictionaryBtn.innerHTML = '🌐';
+                    dictionaryBtn.title = 'Slå ordet op i ordbogen';
+                    
+                    dictionaryBtn.addEventListener('click', () => {
+                        this.lookupRowWord(row);
+                    });
+
                     rowContainer.appendChild(rowDiv);
                     rowContainer.appendChild(downvoteBtn);
+                    rowContainer.appendChild(dictionaryBtn);
                     playArea.appendChild(rowContainer);
                 }
             }
@@ -795,8 +834,13 @@
 
             showRowDownvoteButton(rowIndex) {
                 const downvoteBtn = document.querySelector(`[data-row="${rowIndex}"].row-downvote-btn`);
+                const dictionaryBtn = document.querySelector(`[data-row="${rowIndex}"].row-dictionary-btn`);
+                
                 if (downvoteBtn) {
                     downvoteBtn.classList.add('visible');
+                }
+                if (dictionaryBtn) {
+                    dictionaryBtn.classList.add('visible');
                 }
             }
 
@@ -852,6 +896,46 @@
                 }
             }
 
+            lookupRowWord(rowIndex) {
+                const word = this.getRowWord(rowIndex);
+                
+                if (!word || word.length !== 5) {
+                    this.showMessage('Ingen gyldig ord at slå op');
+                    return;
+                }
+
+                // Open ordnet.dk in a named window/tab
+                const url = `https://ordnet.dk/ods/ordbog?query=${encodeURIComponent(word)}&tab=for`;
+                const windowName = 'ordnet_lookup';
+                
+                try {
+                    window.open(url, windowName, 'width=800,height=600,scrollbars=yes,resizable=yes');
+                    console.log(`Looking up word: ${word} at ${url}`);
+                } catch (error) {
+                    console.error('Error opening dictionary window:', error);
+                    this.showMessage('Kunne ikke åbne ordbogen');
+                }
+            }
+
+            lookupSecretWord() {
+                if (!this.secretWord) {
+                    this.showMessage('Ingen ord at slå op');
+                    return;
+                }
+
+                // Open ordnet.dk in a named window/tab
+                const url = `https://ordnet.dk/ods/ordbog?query=${encodeURIComponent(this.secretWord)}&tab=for`;
+                const windowName = 'ordnet_lookup';
+                
+                try {
+                    window.open(url, windowName, 'width=800,height=600,scrollbars=yes,resizable=yes');
+                    console.log(`Looking up secret word: ${this.secretWord} at ${url}`);
+                } catch (error) {
+                    console.error('Error opening dictionary window:', error);
+                    this.showMessage('Kunne ikke åbne ordbogen');
+                }
+            }
+
             showGameOver(won) {
                 const gameOverDiv = document.getElementById('gameOver');
                 
@@ -862,6 +946,7 @@
                         <div class="secret-word-container">
                             <span>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></span>
                             <button class="downvote-btn" onclick="game.downvoteWord()">👎 Nedstem</button>
+                            <button class="downvote-btn" onclick="game.lookupSecretWord()" style="background-color: #6aaa64;">🌐 Slå op</button>
                         </div>
                         <p style="margin-top: 20px; color: #818384;">Tryk Enter for at spille igen</p>
                         <button class="restart-btn" onclick="game.restartGame()">Spil igen</button>
@@ -872,6 +957,7 @@
                         <div class="secret-word-container">
                             <span>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></span>
                             <button class="downvote-btn" onclick="game.downvoteWord()">👎 Nedstem</button>
+                            <button class="downvote-btn" onclick="game.lookupSecretWord()" style="background-color: #6aaa64;">🌐 Slå op</button>
                         </div>
                         <p style="margin-top: 20px; color: #818384;">Tryk Enter for at prøve igen</p>
                         <button class="restart-btn" onclick="game.restartGame()">Prøv igen</button>
