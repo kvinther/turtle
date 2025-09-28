@@ -209,6 +209,38 @@
             background-color: #5a9a54;
         }
 
+        .downvote-btn {
+            background-color: #787c7e;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: background-color 0.2s ease-in-out;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .downvote-btn:hover {
+            background-color: #d73027;
+        }
+
+        .downvote-btn.voted {
+            background-color: #d73027;
+            cursor: default;
+        }
+
+        .secret-word-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
         @media (max-width: 480px) {
             .square {
                 width: 50px;
@@ -297,6 +329,7 @@
                 this.gameOver = false;
                 this.gameWon = false;
                 this.keyboardState = {};
+                this.downvotedWords = new Set(); // Track downvoted words
                 
                 this.loadWords();
                 this.initializeGame();
@@ -654,6 +687,23 @@
                 this.focusCurrentSquare();
             }
 
+            downvoteWord() {
+                this.downvotedWords.add(this.secretWord);
+                console.log(`Downvoted word: ${this.secretWord}`);
+                console.log('All downvoted words:', Array.from(this.downvotedWords));
+                
+                // Update button state
+                const downvoteBtn = document.querySelector('.downvote-btn');
+                if (downvoteBtn) {
+                    downvoteBtn.classList.add('voted');
+                    downvoteBtn.innerHTML = '👎 Nedstemt';
+                    downvoteBtn.disabled = true;
+                }
+                
+                // Show feedback message
+                this.showMessage('Ordet er nedstemt');
+            }
+
             showGameOver(won) {
                 const gameOverDiv = document.getElementById('gameOver');
                 
@@ -661,14 +711,20 @@
                     gameOverDiv.innerHTML = `
                         <h2>🎉 Tillykke!</h2>
                         <p>Du gættede ordet i ${this.currentRow + 1} forsøg!</p>
-                        <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
+                        <div class="secret-word-container">
+                            <span>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></span>
+                            <button class="downvote-btn" onclick="game.downvoteWord()">👎 Nedstem</button>
+                        </div>
                         <p style="margin-top: 20px; color: #818384;">Tryk Enter for at spille igen</p>
                         <button class="restart-btn" onclick="game.restartGame()">Spil igen</button>
                     `;
                 } else {
                     gameOverDiv.innerHTML = `
                         <h2>😞 Spillet er slut</h2>
-                        <p>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></p>
+                        <div class="secret-word-container">
+                            <span>Ordet var: <strong>${this.secretWord.toUpperCase()}</strong></span>
+                            <button class="downvote-btn" onclick="game.downvoteWord()">👎 Nedstem</button>
+                        </div>
                         <p style="margin-top: 20px; color: #818384;">Tryk Enter for at prøve igen</p>
                         <button class="restart-btn" onclick="game.restartGame()">Prøv igen</button>
                     `;
