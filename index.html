@@ -86,6 +86,11 @@
             border-color: #565758;
         }
 
+        .square.active {
+            background-color: #4a4a4a;
+            border-color: #565758;
+        }
+
         .square.filled {
             border-color: #565758;
         }
@@ -612,16 +617,17 @@
             }
 
             focusCurrentSquare() {
-                // Remove focus from all squares
+                // Remove active class and reset border from all squares
                 document.querySelectorAll('.square').forEach(square => {
-                    square.style.borderColor = '#3a3a3c';
+                    square.classList.remove('active');
+                    square.style.borderColor = '';
                 });
 
-                // Focus current square
+                // Add active class to current square
                 if (this.currentCol < 5) {
                     const square = document.querySelector(`[data-row="${this.currentRow}"][data-col="${this.currentCol}"]`);
                     if (square) {
-                        square.style.borderColor = '#565758';
+                        square.classList.add('active');
                     }
                 }
             }
